@@ -80,7 +80,7 @@ async function main() {
     ${C.cyan}4.${C.reset} Social Vouching dengan ETH stake
     ${C.cyan}5.${C.reset} Kalkulasi APR dinamis berdasarkan reputasi
     ${C.cyan}6.${C.reset} Full loan lifecycle: request → fund → repay → withdraw
-    ${C.cyan}7.${C.reset} Skenario default: slash vouch + penalti reputasi
+    ${C.cyan}7.${C.reset} Skenario: slash vouch + penalti reputasi
 
   ${C.dim}Persona:
     Budi     = peminjam UMKM
