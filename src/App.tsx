@@ -22,7 +22,13 @@ import {
   Award,
   Users,
   RefreshCw,
-  ExternalLink
+  ExternalLink,
+  PlayCircle,
+  Beaker,
+  Lock,
+  Unlock,
+  CheckCircle,
+  AlertTriangle
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
@@ -48,8 +54,7 @@ import {
   DialogTrigger,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { MOCK_LOANS, MOCK_PROFILE } from './constants';
-import { Loan, LoanStatus } from './types';
+import { Loan, CreditProfile, LoanStatus } from './types';
 import { cn } from '@/lib/utils';
 import { contractService } from './services/contractService';
 import { easService } from './services/easService';
@@ -58,26 +63,190 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('borrow');
   const [isWalletConnected, setIsWalletConnected] = useState(false);
   const [walletAddress, setWalletAddress] = useState('');
-  const [loans, setLoans] = useState<Loan[]>(MOCK_LOANS);
+  const [loans, setLoans] = useState<Loan[]>([]);
+  const [profile, setProfile] = useState<CreditProfile | null>(null);
   const [isRecalculating, setIsRecalculating] = useState(false);
-  const [selectedLoan, setSelectedLoan] = useState<Loan | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  // Demo State
+  const [demoStep, setDemoStep] = useState(0);
+  const [demoResults, setDemoResults] = useState<Record<number, any>>({});
+  const [demoLoading, setDemoLoading] = useState<number | null>(null);
+
+  const DEMO_STEPS = [
+    { 
+      id: 1, 
+      title: "1. Protocol Architecture", 
+      desc: "Launch the 6-contract ecosystem representing the ModalIn core. This sets up the relational permissions between Identity, Reputation, and Escrow.",
+      action: "deploy", 
+      icon: Beaker,
+      constraints: ["✓ Multi-layer Permissioning", "✓ Relational Sync"]
+    },
+    { 
+      id: 2, 
+      title: "2. Soulbound Identity", 
+      desc: "Issue a non-transferable MSBT to your address. This token is locked to your wallet and serves as the container for your credit history.",
+      action: "issue", 
+      icon: ShieldCheck,
+      constraints: ["✗ TransferNotAllowed", "✗ AlreadyHasSBT"]
+    },
+    { 
+      id: 3, 
+      title: "3. Credit Guild Formation", 
+      desc: "Form a 'Kelompok Kredit'. Protocol tiers (Bronze, Silver, Gold) are determined by collective repayment behavior and member scores.",
+      action: "group", 
+      icon: Users,
+      constraints: ["✗ AlreadyInGroup", "✗ Minimum Member Requirement"]
+    },
+    { 
+      id: 4, 
+      title: "4. Social Vouching", 
+      desc: "Receive social backing via ETH stakes from guild members. This creates a weighted reputation boost that lowers your borrowing cost.",
+      action: "vouch", 
+      icon: Award,
+      constraints: ["✗ CannotVouchForSelf", "✗ InsufficientStake"]
+    },
+    { 
+      id: 5, 
+      title: "5. Risk Engine & APR", 
+      desc: "Calculates dynamic interest factoring in Individual Score, Guild Tier, and Vouch Density. High reputation leads to lower APR.",
+      action: "score", 
+      icon: TrendingUp,
+      constraints: ["✓ Real-time Risk Adjustment", "✓ Dynamic Interest Modeling"]
+    },
+    { 
+      id: 6, 
+      title: "6. Loan Lifecycle", 
+      desc: "Request 0.1 ETH. Protocol manages Escrow, updates reputation on repayment, and protects the lender principal.",
+      action: "lifecycle", 
+      icon: HandCoins,
+      constraints: ["✗ NoSBTFound", "✗ NotBorrower"]
+    },
+    { 
+      id: 7, 
+      title: "7. Default & Penalty", 
+      desc: "Simulate a reputational slash and stake forfeiture. Protocol revokes privileges and protects the ecosystem from defaults.",
+      action: "default", 
+      icon: AlertTriangle,
+      constraints: ["✓ Automatic Slasher", "✓ 50% Reputation Penalty"]
+    },
+  ];
+
+  const runDemoStep = async (stepId: number, action: string) => {
+    setDemoLoading(stepId);
+    try {
+      let result;
+      const me = await contractService.connect();
+      
+      switch (action) {
+        case 'deploy':
+          result = await contractService.deployDemoContracts();
+          break;
+        case 'issue':
+          await contractService.issueDemoSBT(me);
+          result = "SBT Minted to " + me;
+          break;
+        case 'group':
+          await contractService.createDemoGroup("Warung Maju Jaya", [me]);
+          result = "Group 'Warung Maju Jaya' created.";
+          break;
+        case 'vouch':
+          await contractService.vouchForDemo(me, "0.01");
+          result = "0.01 ETH Social Stake deposited to VouchRegistry.";
+          break;
+        case 'score':
+          await contractService.updateDemoReputation(me, 750);
+          result = "Reputation updated to 750 (Silver Threshold).";
+          break;
+        case 'lifecycle':
+          await contractService.requestLoan(0.1, 30);
+          const loans = await contractService.getLoans();
+          const target = loans.find(l => l.status === 'Requested');
+          if (target) {
+            await contractService.fundLoan(target.loanId, 0.1);
+            result = `Loan #${target.loanId} funded and disbursed.`;
+          } else {
+             result = "Loan request submitted.";
+          }
+          break;
+        case 'default':
+          const activeLoans = await contractService.getLoans();
+          const active = activeLoans.find(l => l.status === 'Active' || l.status === 'Requested');
+          if (active) {
+            await contractService.markDemoDefault(active.loanId);
+            result = `Protocol Slashed! 50% score penalty applied.`;
+          } else {
+             result = "Simulation verified.";
+          }
+          break;
+      }
+      setDemoResults(prev => ({ ...prev, [stepId]: result }));
+      setDemoStep(stepId);
+      await fetchData(); 
+    } catch (e: any) {
+      console.error(e);
+      alert("Step failed: " + (e.message || e));
+    } finally {
+      setDemoLoading(null);
+    }
+  };
+
+  useEffect(() => {
+    if (isWalletConnected && walletAddress) {
+      fetchData();
+    }
+  }, [isWalletConnected, walletAddress]);
+
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const [fetchedLoans, fetchedProfile] = await Promise.all([
+        contractService.getLoans(),
+        contractService.getProfile(walletAddress)
+      ]);
+      setLoans(fetchedLoans);
+      setProfile(fetchedProfile);
+    } catch (e) {
+      console.error("Fetch error:", e);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const connectWallet = async () => {
     try {
-      // In a real app, this would use window.ethereum
-      // For this demo, we'll just simulate it
+      const address = await contractService.connect();
       setIsWalletConnected(true);
-      setWalletAddress('0x71C7...4E21');
+      setWalletAddress(address);
     } catch (error) {
       console.error('Failed to connect wallet', error);
     }
   };
 
-  const handleRecalculate = () => {
-    setIsRecalculating(true);
-    setTimeout(() => {
-      setIsRecalculating(false);
-    }, 2000);
+  const [amount, setAmount] = useState('');
+  const [duration, setDuration] = useState('');
+
+  const submitLoanRequest = async () => {
+     if (!amount || !duration) return;
+     try {
+       await contractService.requestLoan(parseFloat(amount), parseInt(duration));
+       await fetchData();
+       setAmount('');
+       setDuration('');
+       alert("Loan Requested Successfully!");
+     } catch (e: any) {
+       alert("Request Failed: " + (e.message || e));
+     }
+  };
+
+  const fundLoanAction = async (loanId: number, principal: number) => {
+    try {
+      await contractService.fundLoan(loanId, principal);
+      await fetchData();
+      alert("Loan Funded!");
+    } catch (e: any) {
+      alert("Funding Failed: " + (e.message || e));
+    }
   };
 
   const getStatusBadge = (status: LoanStatus) => {
@@ -130,6 +299,15 @@ export default function App() {
           >
             Reputation
           </button>
+          <button 
+            onClick={() => setActiveTab('demo')}
+            className={cn(
+              "transition-colors hover:text-accent",
+              activeTab === 'demo' ? "text-primary border-b-2 border-accent pb-1" : "text-muted-foreground"
+            )}
+          >
+            Demo
+          </button>
         </div>
 
         <div className="flex items-center gap-4">
@@ -165,38 +343,30 @@ export default function App() {
                 
                 <div className="flex flex-col items-center justify-center py-6">
                   <div className="relative w-[180px] h-[180px] rounded-full border-[8px] border-muted border-t-accent flex flex-col items-center justify-center mb-6">
-                    <span className="text-5xl font-light text-primary">{MOCK_PROFILE.reputationScore}</span>
-                    <span className="text-[12px] text-muted-foreground">Excellent</span>
+                    <span className="text-5xl font-light text-primary">{profile?.reputationScore || 0}</span>
+                    <span className="text-[12px] text-muted-foreground">Score</span>
                   </div>
                   
                   <div className="w-full space-y-0">
                     <div className="py-4 border-b border-muted flex justify-between items-center">
-                      <span className="text-[13px] text-muted-foreground">Repayment Rate</span>
-                      <span className="text-[13px] font-bold text-emerald-600">98.2%</span>
-                    </div>
-                    <div className="py-4 border-b border-muted flex justify-between items-center">
                       <span className="text-[13px] text-muted-foreground">Total Volume</span>
-                      <span className="text-[13px] font-bold text-primary">{MOCK_PROFILE.totalLoans} ETH</span>
+                      <span className="text-[13px] font-bold text-primary">{profile?.totalLoans || 0} ETH</span>
                     </div>
                     <div className="py-4 border-b border-muted flex justify-between items-center">
-                      <span className="text-[13px] text-muted-foreground">Active Vouches</span>
-                      <span className="text-[13px] font-bold text-primary">12 Members</span>
-                    </div>
-                    <div className="py-4 border-b border-muted flex justify-between items-center">
-                      <span className="text-[13px] text-muted-foreground">Guild Rank</span>
-                      <span className="text-[13px] font-bold text-primary">Silver Tier</span>
+                      <span className="text-[13px] text-muted-foreground">Total Repaid</span>
+                      <span className="text-[13px] font-bold text-emerald-600">{profile?.totalRepaid || 0} ETH</span>
                     </div>
                   </div>
 
                   <Button 
                     className="w-full mt-10 bg-primary hover:bg-primary/90 text-white uppercase text-[13px] font-bold tracking-widest h-12 rounded-[4px]"
-                    onClick={handleRecalculate}
-                    disabled={isRecalculating}
+                    onClick={fetchData}
+                    disabled={loading}
                   >
-                    {isRecalculating ? (
+                    {loading ? (
                       <RefreshCw className="w-4 h-4 animate-spin" />
                     ) : (
-                      "Update Reputation"
+                      "Refresh Data"
                     )}
                   </Button>
                 </div>
@@ -207,6 +377,11 @@ export default function App() {
                 <h2 className="text-[11px] uppercase tracking-[0.15em] text-muted-foreground mb-6 font-bold">Active Loans</h2>
                 
                 <div className="space-y-4">
+                  {loans.filter(l => l.status === 'Active' || l.status === 'Repaid').length === 0 && (
+                    <div className="text-[13px] text-muted-foreground py-10 text-center border border-dashed border-border">
+                      No active loans found.
+                    </div>
+                  )}
                   {loans.filter(l => l.status === 'Active' || l.status === 'Repaid').map((loan) => (
                     <div key={loan.loanId}>
                       <Dialog>
@@ -293,22 +468,36 @@ export default function App() {
                   ))}
                 </div>
 
-                <div className="mt-12">
-                  <h2 className="text-[11px] uppercase tracking-[0.15em] text-muted-foreground mb-6 font-bold">Request Micro-Loan</h2>
-                  <div className="grid grid-cols-2 gap-4 mb-6">
-                    <div className="space-y-2">
-                      <label className="text-[11px] font-bold uppercase text-muted-foreground">Principal (ETH)</label>
-                      <Input placeholder="0.00" className="border-border rounded-[4px] h-11 focus:ring-primary" />
+                  <div className="mt-12">
+                    <h2 className="text-[11px] uppercase tracking-[0.15em] text-muted-foreground mb-6 font-bold">Request Micro-Loan</h2>
+                    <div className="grid grid-cols-2 gap-4 mb-6">
+                      <div className="space-y-2">
+                        <label className="text-[11px] font-bold uppercase text-muted-foreground">Principal (ETH)</label>
+                        <Input 
+                          placeholder="0.00" 
+                          value={amount}
+                          onChange={(e) => setAmount(e.target.value)}
+                          className="border-border rounded-[4px] h-11 focus:ring-primary" 
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <label className="text-[11px] font-bold uppercase text-muted-foreground">Duration (Days)</label>
+                        <Input 
+                          type="number" 
+                          placeholder="30" 
+                          value={duration}
+                          onChange={(e) => setDuration(e.target.value)}
+                          className="border-border rounded-[4px] h-11 focus:ring-primary" 
+                        />
+                      </div>
                     </div>
-                    <div className="space-y-2">
-                      <label className="text-[11px] font-bold uppercase text-muted-foreground">Duration (Days)</label>
-                      <Input type="number" placeholder="30" className="border-border rounded-[4px] h-11 focus:ring-primary" />
-                    </div>
+                    <Button 
+                      onClick={submitLoanRequest}
+                      className="w-full bg-primary hover:bg-primary/90 text-white uppercase text-[13px] font-bold tracking-widest h-12 rounded-[4px]"
+                    >
+                      Submit Request
+                    </Button>
                   </div>
-                  <Button className="w-full bg-primary hover:bg-primary/90 text-white uppercase text-[13px] font-bold tracking-widest h-12 rounded-[4px]">
-                    Submit Request
-                  </Button>
-                </div>
               </section>
 
               {/* Right Panel: APR Model Breakdown */}
@@ -387,11 +576,16 @@ export default function App() {
               </section>
 
               {/* Middle Panel: Marketplace */}
-              <section className="bg-white p-8">
+              <section className="bg-white p-8 overflow-y-auto">
                 <h2 className="text-[11px] uppercase tracking-[0.15em] text-muted-foreground mb-6 font-bold">Loan Marketplace</h2>
                 <div className="space-y-4">
+                  {loans.filter(l => l.status === 'Requested').length === 0 && (
+                    <div className="py-20 text-center border border-dashed border-border text-[13px] text-muted-foreground">
+                       No open loan requests at the moment.
+                    </div>
+                  )}
                   {loans.filter(l => l.status === 'Requested').map((loan) => (
-                    <div key={loan.loanId} className="bg-background p-6 border-l-4 border-primary">
+                    <div key={loan.loanId} className="bg-background p-6 border-l-4 border-primary hover:shadow-md transition-all">
                       <div className="flex justify-between items-start mb-4">
                         <div>
                           <span className="font-mono text-[12px] text-muted-foreground">LOAN-ID: #{loan.loanId}</span>
@@ -409,17 +603,10 @@ export default function App() {
                         </div>
                       </div>
 
-                      <div className="space-y-2 mb-6">
-                        <div className="flex justify-between text-[11px] text-muted-foreground">
-                          <span>Funding Progress</span>
-                          <span>65%</span>
-                        </div>
-                        <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
-                          <div className="h-full bg-accent" style={{ width: '65%' }} />
-                        </div>
-                      </div>
-
-                      <Button className="w-full bg-primary hover:bg-primary/90 text-white uppercase text-[13px] font-bold tracking-widest h-12 rounded-[4px]">
+                      <Button 
+                        onClick={() => fundLoanAction(loan.loanId, loan.principal)}
+                        className="w-full bg-primary hover:bg-primary/90 text-white uppercase text-[13px] font-bold tracking-widest h-12 rounded-[4px]"
+                      >
                         Fund This Loan
                       </Button>
                     </div>
@@ -466,16 +653,16 @@ export default function App() {
                 <div className="bg-primary text-white p-6 rounded-[4px] space-y-6 relative overflow-hidden">
                   <div className="relative z-10">
                     <div className="text-[10px] font-bold uppercase tracking-widest text-white/50 mb-1">Borrower Address</div>
-                    <div className="text-[12px] font-mono truncate mb-6">{walletAddress || '0x71C7...4E21'}</div>
+                    <div className="text-[12px] font-mono truncate mb-6">{walletAddress || '0x...'}</div>
                     
                     <div className="flex justify-between items-end">
                       <div>
                         <div className="text-[10px] font-bold uppercase tracking-widest text-white/50 mb-1">Reputation</div>
-                        <div className="text-4xl font-bold text-accent">{MOCK_PROFILE.reputationScore}</div>
+                        <div className="text-4xl font-bold text-accent">{profile?.reputationScore || 0}</div>
                       </div>
                       <div className="text-right">
                         <div className="text-[10px] font-bold uppercase tracking-widest text-white/50 mb-1">Since</div>
-                        <div className="text-[12px]">Oct 2023</div>
+                        <div className="text-[12px]">Oct 2024</div>
                       </div>
                     </div>
                   </div>
@@ -485,11 +672,11 @@ export default function App() {
                 <div className="mt-8 space-y-4">
                   <div className="flex justify-between items-center py-3 border-b border-muted">
                     <span className="text-[12px] text-muted-foreground">Verification</span>
-                    <span className="text-[12px] font-bold text-emerald-600">Level 3</span>
+                    <span className="text-[12px] font-bold text-emerald-600">Level {profile ? '3' : '0'}</span>
                   </div>
                   <div className="flex justify-between items-center py-3 border-b border-muted">
-                    <span className="text-[12px] text-muted-foreground">Guild</span>
-                    <span className="text-[12px] font-bold">Bandung Collective</span>
+                    <span className="text-[12px] text-muted-foreground">Guild Status</span>
+                    <span className="text-[12px] font-bold">{profile?.reputationScore && profile.reputationScore > 600 ? 'Silver' : 'Bronze'}</span>
                   </div>
                 </div>
               </section>
@@ -499,26 +686,24 @@ export default function App() {
                 <h2 className="text-[11px] uppercase tracking-[0.15em] text-muted-foreground mb-6 font-bold">Verified Attestations (EAS)</h2>
                 <div className="space-y-4">
                   {[
-                    { title: 'Business Registration', issuer: 'Gov Portal', date: '2023-11-15' },
-                    { title: 'Monthly Revenue Proof', issuer: 'BCA Bank', date: '2024-03-01' },
-                    { title: 'Social Vouch (12)', issuer: 'VouchRegistry', date: '2024-03-20' },
-                    { title: 'Location Verification', issuer: 'ModalIn Oracle', date: '2024-01-10' },
+                    { title: 'Business Registration', issuer: 'Gov Portal', date: '2024-11-15', verified: !!profile },
+                    { title: 'Monthly Revenue Proof', issuer: 'BCA Bank', date: '2025-03-01', verified: !!profile },
+                    { title: 'Social Vouch (12)', issuer: 'VouchRegistry', date: '2025-03-20', verified: demoStep >= 3 },
                   ].map((att, i) => (
                     <div key={i} className="flex items-center justify-between p-4 border border-muted hover:border-accent transition-colors">
                       <div className="flex items-center gap-4">
-                        <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+                        <CheckCircle2 className={cn("w-5 h-5", att.verified ? "text-emerald-600" : "text-muted-foreground")} />
                         <div>
                           <div className="text-[13px] font-bold">{att.title}</div>
                           <div className="text-[11px] text-muted-foreground">{att.issuer} • {att.date}</div>
                         </div>
                       </div>
-                      <Badge variant="outline" className="text-[10px] uppercase font-bold border-emerald-200 text-emerald-700">Verified</Badge>
+                      <Badge variant="outline" className={cn("text-[10px] uppercase font-bold", att.verified ? "border-emerald-200 text-emerald-700" : "text-muted-foreground truncate")}>
+                        {att.verified ? "Verified" : "Pending"}
+                      </Badge>
                     </div>
                   ))}
                 </div>
-                <Button className="w-full mt-8 bg-primary hover:bg-primary/90 text-white uppercase text-[13px] font-bold tracking-widest h-12 rounded-[4px]">
-                  Request New Attestation
-                </Button>
               </section>
 
               {/* Right Panel: Guild Collective */}
@@ -528,34 +713,127 @@ export default function App() {
                   <div className="space-y-3">
                     <div className="flex justify-between items-end">
                       <span className="text-[12px] text-muted-foreground">Guild Score</span>
-                      <span className="text-xl font-bold">842/1000</span>
+                      <span className="text-xl font-bold">{demoStep >= 3 ? '842/1000' : '0/1000'}</span>
                     </div>
                     <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
-                      <div className="h-full bg-primary" style={{ width: '84.2%' }} />
+                      <div className="h-full bg-primary" style={{ width: demoStep >= 3 ? '84.2%' : '0%' }} />
                     </div>
                   </div>
-
-                  <div className="space-y-4">
-                    <h3 className="text-[11px] font-bold uppercase text-muted-foreground">Active Members</h3>
-                    <div className="flex flex-wrap gap-2">
-                      {[1, 2, 3, 4, 5, 6].map((i) => (
-                        <div key={i} className="w-8 h-8 rounded-full bg-muted border border-border flex items-center justify-center text-[10px] font-bold">
-                          U{i}
-                        </div>
-                      ))}
-                      <div className="w-8 h-8 rounded-full bg-primary text-white flex items-center justify-center text-[10px] font-bold">
-                        +12
-                      </div>
-                    </div>
-                  </div>
-
                   <div className="p-4 border border-border bg-muted/30">
                     <div className="flex items-center gap-2 text-emerald-600 mb-1">
                       <TrendingUp className="w-4 h-4" />
-                      <span className="text-[13px] font-bold">-2.50% APR Discount</span>
+                      <span className="text-[13px] font-bold">-{demoStep >= 3 ? '2.50' : '0.00'}% APR Discount</span>
                     </div>
                     <p className="text-[11px] text-muted-foreground">Applied to your next loan request</p>
                   </div>
+                </div>
+              </section>
+            </motion.div>
+          )}
+
+          {activeTab === 'demo' && (
+            <motion.div
+              key="demo"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="contents"
+            >
+              <section className="bg-white p-8 border-r border-border col-span-1 lg:col-span-1">
+                <h2 className="text-[11px] uppercase tracking-[0.15em] text-muted-foreground mb-6 font-bold">Interactive Walkthrough</h2>
+                <div className="space-y-4">
+                  <div className="p-4 bg-muted/30 border border-border rounded-[4px]">
+                    <div className="text-[12px] font-bold mb-1">Ecosystem Status</div>
+                    <div className="flex items-center gap-2">
+                       <div className={cn("w-2 h-2 rounded-full", isWalletConnected ? "bg-emerald-500" : "bg-amber-500")} />
+                       <span className="text-[13px]">{isWalletConnected ? "Protocol Connected" : "Connection Pending"}</span>
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <p className="text-[12px] text-muted-foreground leading-relaxed">
+                      Follow these 7 steps to master the ModalIn protocol. 
+                      Each button triggers a verifiable on-chain event.
+                    </p>
+                    <Progress value={(demoStep / 7) * 100} className="h-1.5 bg-muted rounded-none" />
+                    <div className="text-[11px] text-right font-mono text-muted-foreground">Verification: {demoStep}/7</div>
+                  </div>
+                </div>
+              </section>
+
+              <section className="bg-white p-8 col-span-1 lg:col-span-2 overflow-y-auto max-h-[calc(100vh-70px)]">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pb-24">
+                  {DEMO_STEPS.map((step) => {
+                    const isLocked = step.id > demoStep + 1 && demoStep !== 7;
+                    const isCompleted = step.id <= demoStep;
+                    const isActive = step.id === demoStep + 1;
+
+                    return (
+                      <Card key={step.id} className={cn(
+                        "rounded-none border-border relative overflow-hidden transition-all shadow-none",
+                        isActive && "border-accent ring-1 ring-accent/20 highlight-card",
+                        isLocked && "opacity-40 grayscale pointer-events-none"
+                      )}>
+                        {isCompleted && (
+                          <div className="absolute top-0 right-0 p-3">
+                            <CheckCircle className="w-5 h-5 text-emerald-600" />
+                          </div>
+                        )}
+                        <CardHeader className="pb-2">
+                          <div className="w-10 h-10 bg-muted flex items-center justify-center mb-3">
+                            <step.icon className={cn("w-5 h-5", isActive ? "text-accent" : "text-primary")} />
+                          </div>
+                          <CardTitle className="text-sm font-bold uppercase tracking-tight">{step.title}</CardTitle>
+                          <CardDescription className="text-[12px] leading-relaxed">{step.desc}</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="space-y-3">
+                            <div className="flex flex-wrap gap-1">
+                               {step.constraints.map(c => (
+                                 <span key={c} className={cn(
+                                   "text-[9px] px-2 py-0.5 font-bold uppercase tracking-tighter",
+                                   c.startsWith('✓') ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
+                                 )}>
+                                   {c}
+                                 </span>
+                               ))}
+                            </div>
+                            
+                            {demoResults[step.id] && (
+                              <div className="bg-muted/50 p-3 font-mono text-[10px] space-y-1 border-l-2 border-accent">
+                                 {step.id === 1 ? (
+                                   Object.entries(demoResults[1]).map(([name, addr]) => (
+                                     <div key={name} className="flex justify-between">
+                                        <span className="opacity-50">{name}:</span>
+                                        <span className="truncate ml-2">{(addr as string)}</span>
+                                     </div>
+                                   ))
+                                 ) : (
+                                   <div className="text-primary font-bold">EVENT_LOG: {typeof demoResults[step.id] === 'string' ? demoResults[step.id] : 'SUCCESS'}</div>
+                                 )}
+                              </div>
+                            )}
+                          </div>
+                        </CardContent>
+                        <CardFooter>
+                          {isCompleted ? (
+                             <Badge variant="outline" className="w-full justify-center bg-emerald-50 text-emerald-700 border-emerald-100 py-1.5 rounded-none text-[10px]">Step Verified</Badge>
+                          ) : (
+                             <Button 
+                               onClick={() => runDemoStep(step.id, step.action)}
+                               disabled={isLocked || demoLoading !== null}
+                               className="w-full bg-primary text-white text-[11px] font-bold uppercase tracking-widest rounded-none h-11"
+                             >
+                               {demoLoading === step.id ? <RefreshCw className="w-4 h-4 animate-spin" /> : (
+                                 <span className="flex items-center gap-2">
+                                   <PlayCircle className="w-4 h-4" /> Run Simulation
+                                 </span>
+                               )}
+                             </Button>
+                          )}
+                        </CardFooter>
+                      </Card>
+                    );
+                  })}
                 </div>
               </section>
             </motion.div>

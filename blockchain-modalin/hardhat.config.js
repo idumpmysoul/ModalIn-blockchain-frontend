@@ -1,32 +1,32 @@
-import hardhatEthersPlugin from "@nomicfoundation/hardhat-ethers";
+import "@nomicfoundation/hardhat-toolbox";
 import "dotenv/config";
 
 /** @type import('hardhat/config').HardhatUserConfig */
 const config = {
-  plugins: [hardhatEthersPlugin],
   solidity: {
-    version: "0.8.20",
+    version: "0.8.24",
     settings: {
       optimizer: {
         enabled: true,
         runs: 200,
       },
+      evmVersion: "cancun",
     },
   },
   networks: {
     hardhat: {
-      type: "edr-simulated",
       chainId: 31337,
     },
     localhost: {
-      type: "http",
       url: "http://127.0.0.1:8545",
     },
     sepolia: {
-      type: "http",
-      url: process.env.SEPOLIA_RPC_URL || "https://rpc.sepolia.org",
+      url: process.env.SEPOLIA_RPC_URL || "",
       accounts: process.env.PRIVATE_KEY ? [process.env.PRIVATE_KEY] : [],
     },
+  },
+  etherscan: {
+    apiKey: process.env.ETHERSCAN_API_KEY,
   },
   paths: {
     sources: "./contracts",

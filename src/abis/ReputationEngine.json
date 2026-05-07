@@ -1,0 +1,454 @@
+{
+  "abi": [
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "_soulboundToken",
+          "type": "address"
+        },
+        {
+          "internalType": "address",
+          "name": "_guildSBT",
+          "type": "address"
+        },
+        {
+          "internalType": "address",
+          "name": "_vouchRegistry",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "nonpayable",
+      "type": "constructor"
+    },
+    {
+      "inputs": [],
+      "name": "NotAuthorizedOracle",
+      "type": "error"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "owner",
+          "type": "address"
+        }
+      ],
+      "name": "OwnableInvalidOwner",
+      "type": "error"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "account",
+          "type": "address"
+        }
+      ],
+      "name": "OwnableUnauthorizedAccount",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "WeightsMustSumTo100",
+      "type": "error"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "borrower",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "score",
+          "type": "uint256"
+        },
+        {
+          "indexed": false,
+          "internalType": "address",
+          "name": "oracle",
+          "type": "address"
+        }
+      ],
+      "name": "AttestationScoreUpdated",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": false,
+          "internalType": "address",
+          "name": "oracle",
+          "type": "address"
+        }
+      ],
+      "name": "DefaultOracleSet",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "previousOwner",
+          "type": "address"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "newOwner",
+          "type": "address"
+        }
+      ],
+      "name": "OwnershipTransferred",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "borrower",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "newScore",
+          "type": "uint256"
+        }
+      ],
+      "name": "ReputationRecalculated",
+      "type": "event"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "paymentWeight",
+          "type": "uint256"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "vouchWeight",
+          "type": "uint256"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "attestWeight",
+          "type": "uint256"
+        }
+      ],
+      "name": "WeightsUpdated",
+      "type": "event"
+    },
+    {
+      "inputs": [],
+      "name": "DECAY_PERIOD",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "DECAY_RATE",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "attestWeight",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "name": "attestationOracles",
+      "outputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "name": "attestationScores",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "defaultOracle",
+      "outputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "borrower",
+          "type": "address"
+        }
+      ],
+      "name": "getCompositeScore",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "paymentScore",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "vouchScore",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "attestScore",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "compositeScore",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "guildSBT",
+      "outputs": [
+        {
+          "internalType": "contract GuildSBT",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "owner",
+      "outputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "paymentWeight",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "borrower",
+          "type": "address"
+        }
+      ],
+      "name": "recalculateScore",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "renounceOwnership",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "oracle",
+          "type": "address"
+        }
+      ],
+      "name": "setDefaultOracle",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "uint256",
+          "name": "_paymentWeight",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "_vouchWeight",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint256",
+          "name": "_attestWeight",
+          "type": "uint256"
+        }
+      ],
+      "name": "setWeights",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "soulboundToken",
+      "outputs": [
+        {
+          "internalType": "contract SoulboundToken",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "borrower",
+          "type": "address"
+        },
+        {
+          "internalType": "uint256",
+          "name": "score",
+          "type": "uint256"
+        }
+      ],
+      "name": "submitAttestationScore",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "newOwner",
+          "type": "address"
+        }
+      ],
+      "name": "transferOwnership",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "vouchRegistry",
+      "outputs": [
+        {
+          "internalType": "contract VouchRegistry",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [],
+      "name": "vouchWeight",
+      "outputs": [
+        {
+          "internalType": "uint256",
+          "name": "",
+          "type": "uint256"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    }
+  ],
+  "bytecode": "0x60806040526032600455601e600555601460065534801561001e575f80fd5b5060405161105438038061105483398101604081905261003d91610118565b338061006257604051631e4fbdf760e01b81525f600482015260240160405180910390fd5b61006b816100ae565b50600180546001600160a01b039485166001600160a01b031991821617909155600280549385169382169390931790925560038054919093169116179055610158565b5f80546001600160a01b038381166001600160a01b0319831681178455604051919092169283917f8be0079c531659141344cd1fd0a4f28419497f9722a3daafe3b4186f6b6457e09190a35050565b80516001600160a01b0381168114610113575f80fd5b919050565b5f805f6060848603121561012a575f80fd5b610133846100fd565b9250610141602085016100fd565b915061014f604085016100fd565b90509250925092565b610eef806101655f395ff3fe608060405234801561000f575f80fd5b506004361061011c575f3560e01c806380dce169116100a9578063aa618fb61161006e578063aa618fb61461024c578063bea5d5ef1461025f578063c44014d214610272578063f2fde38b14610285578063f93f364b14610298575f80fd5b806380dce169146102045780638da5cb5b14610217578063a06b921a14610227578063a5f99bb114610230578063a719249214610239575f80fd5b80634ac358a6116100ef5780634ac358a61461016d578063568ddf12146101a0578063671079a6146101e0578063715018a6146101e957806374b189cb146101f1575f80fd5b806315dcc6d6146101205780631c109c5b146101355780631de40e491461015b5780631e9d490414610163575b5f80fd5b61013361012e366004610c21565b6102b7565b005b610148610143366004610c5e565b610349565b6040519081526020015b60405180910390f35b610148600a81565b61014862ed4e0081565b61018061017b366004610c5e565b6106e9565b604080519485526020850193909352918301526060820152608001610152565b6101c86101ae366004610c5e565b60086020525f90815260409020546001600160a01b031681565b6040516001600160a01b039091168152602001610152565b61014860055481565b6101336107d5565b6101336101ff366004610c79565b6107e8565b6009546101c8906001600160a01b031681565b5f546001600160a01b03166101c8565b61014860045481565b61014860065481565b6001546101c8906001600160a01b031681565b6003546101c8906001600160a01b031681565b6002546101c8906001600160a01b031681565b610133610280366004610c5e565b6108de565b610133610293366004610c5e565b61093a565b6101486102a6366004610c5e565b60076020525f908152604090205481565b6102bf610977565b806102ca8385610cb7565b6102d49190610cb7565b6064146102f45760405163598a337360e01b815260040160405180910390fd5b60048390556005829055600681905560408051848152602081018490529081018290527f309a0c4067b8d1d08298519982cba6674df54ebb2f55d02a84e5fc26c510be479060600160405180910390a1505050565b6001546040516315aa711560e21b81526001600160a01b0383811660048301525f9216906356a9c45490602401602060405180830381865afa158015610391573d5f803e3d5ffd5b505050506040513d601f19601f820116820180604052508101906103b59190610cd0565b6103fc5760405162461bcd60e51b8152602060048201526013602482015272109bdc9c9bddd95c881a185cc81b9bc814d095606a1b60448201526064015b60405180910390fd5b5f610406836109a3565b600354604051631e24cff160e11b81526001600160a01b0386811660048301529293505f9290911690633c499fe290602401602060405180830381865afa158015610453573d5f803e3d5ffd5b505050506040513d601f19601f820116820180604052508101906104779190610cef565b6001600160a01b038581165f8181526007602052604080822054600154915162f53a4760e41b8152600481019490945294955090921690630f53a47090602401608060405180830381865afa1580156104d2573d5f803e3d5ffd5b505050506040513d601f19601f820116820180604052508101906104f69190610d4b565b90505f62ed4e00826060015161050c9190610cb7565b421115610543575f62ed4e008360600151426105289190610daf565b6105329190610dc2565b905061053f600a82610de1565b9150505b5f6064846006546105549190610de1565b866005546105629190610de1565b886004546105709190610de1565b61057a9190610cb7565b6105849190610cb7565b61058e9190610dc2565b90505f82821161059e575f6105a8565b6105a88383610daf565b90506103e88111156105b957506103e85b600154604051631eb9234160e31b81526001600160a01b038b81166004830152602482018490529091169063f5c91a08906044015f604051808303815f87803b158015610604575f80fd5b505af1158015610616573d5f803e3d5ffd5b50506002546040516307e4dffd60e41b81526001600160a01b038d811660048301525f94509091169150637e4dffd090602401602060405180830381865afa158015610664573d5f803e3d5ffd5b505050506040513d601f19601f820116820180604052508101906106889190610cef565b905080156106995761069981610a26565b896001600160a01b03167f5d43ee5418409672cfdafd13c273731c348cfbe6911188e869fa7d1da609fd55836040516106d491815260200190565b60405180910390a25098975050505050505050565b5f805f806106f6856109a3565b600354604051631e24cff160e11b81526001600160a01b038881166004830152929650911690633c499fe290602401602060405180830381865afa158015610740573d5f803e3d5ffd5b505050506040513d601f19601f820116820180604052508101906107649190610cef565b6001600160a01b0386165f908152600760205260409020546006549194509250606490610792908490610de1565b846005546107a09190610de1565b866004546107ae9190610de1565b6107b89190610cb7565b6107c29190610cb7565b6107cc9190610dc2565b90509193509193565b6107dd610977565b6107e65f610bd2565b565b6009546001600160a01b0316331480159061081c57506001600160a01b038281165f90815260086020526040902054163314155b1561083a57604051630b7b9fc760e01b815260040160405180910390fd5b6103e88111156108845760405162461bcd60e51b815260206004820152601560248201527453636f72652065786365656473206d6178696d756d60581b60448201526064016103f3565b6001600160a01b0382165f81815260076020908152604091829020849055815184815233918101919091527f666aa7635bbebe933bbd8e234737fdf801bf60b5f023dcf36053c290a99f9cf1910160405180910390a25050565b6108e6610977565b600980546001600160a01b0319166001600160a01b0383169081179091556040519081527f63dd05c06e75fb6bc19eea47dc0be12d8c10d838f9083e90baf782eb1a94dd869060200160405180910390a150565b610942610977565b6001600160a01b03811661096b57604051631e4fbdf760e01b81525f60048201526024016103f3565b61097481610bd2565b50565b5f546001600160a01b031633146107e65760405163118cdaa760e01b81523360048201526024016103f3565b60015460405163a28e604360e01b81526001600160a01b0383811660048301525f92839291169063a28e604390602401602060405180830381865afa1580156109ee573d5f803e3d5ffd5b505050506040513d601f19601f82011682018060405250810190610a129190610cef565b9050610a1f81600a610de1565b9392505050565b60025460405163036cc81360e41b8152600481018390525f916001600160a01b0316906336cc8130906024015f60405180830381865afa158015610a6c573d5f803e3d5ffd5b505050506040513d5f823e601f3d908101601f19168201604052610a939190810190610df8565b905080515f03610aa1575050565b5f805b8251811015610b5c5760015483516001600160a01b03909116906375a67d5c90859084908110610ad657610ad6610ea5565b60200260200101516040518263ffffffff1660e01b8152600401610b0991906001600160a01b0391909116815260200190565b602060405180830381865afa158015610b24573d5f803e3d5ffd5b505050506040513d601f19601f82011682018060405250810190610b489190610cef565b610b529083610cb7565b9150600101610aa4565b505f825182610b6b9190610dc2565b6002546040516313dadcb760e21b815260048101879052602481018390529192506001600160a01b031690634f6b72dc906044015f604051808303815f87803b158015610bb6575f80fd5b505af1158015610bc8573d5f803e3d5ffd5b5050505050505050565b5f80546001600160a01b038381166001600160a01b0319831681178455604051919092169283917f8be0079c531659141344cd1fd0a4f28419497f9722a3daafe3b4186f6b6457e09190a35050565b5f805f60608486031215610c33575f80fd5b505081359360208301359350604090920135919050565b6001600160a01b0381168114610974575f80fd5b5f60208284031215610c6e575f80fd5b8135610a1f81610c4a565b5f8060408385031215610c8a575f80fd5b8235610c9581610c4a565b946020939093013593505050565b634e487b7160e01b5f52601160045260245ffd5b80820180821115610cca57610cca610ca3565b92915050565b5f60208284031215610ce0575f80fd5b81518015158114610a1f575f80fd5b5f60208284031215610cff575f80fd5b5051919050565b634e487b7160e01b5f52604160045260245ffd5b604051601f8201601f1916810167ffffffffffffffff81118282101715610d4357610d43610d06565b604052919050565b5f60808284031215610d5b575f80fd5b6040516080810181811067ffffffffffffffff82111715610d7e57610d7e610d06565b8060405250825181526020830151602082015260408301516040820152606083015160608201528091505092915050565b81810381811115610cca57610cca610ca3565b5f82610ddc57634e487b7160e01b5f52601260045260245ffd5b500490565b8082028115828204841417610cca57610cca610ca3565b5f6020808385031215610e09575f80fd5b825167ffffffffffffffff80821115610e20575f80fd5b818501915085601f830112610e33575f80fd5b815181811115610e4557610e45610d06565b8060051b9150610e56848301610d1a565b8181529183018401918481019088841115610e6f575f80fd5b938501935b83851015610e995784519250610e8983610c4a565b8282529385019390850190610e74565b98975050505050505050565b634e487b7160e01b5f52603260045260245ffdfea26469706673582212203ebf9c55c186b6e7da44d79b6460a9113acd353a3b00c3a29f8fbcaa7152060664736f6c63430008180033"
+}
