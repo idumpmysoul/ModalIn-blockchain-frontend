@@ -22,13 +22,35 @@ class ContractService {
   private signer: ethers.Signer | null = null;
   private addresses = { ...INITIAL_ADDRESSES };
 
-  async connect() {
-    if (typeof window.ethereum !== 'undefined') {
-      this.provider = new ethers.BrowserProvider(window.ethereum);
-      this.signer = await this.provider.getSigner();
-      return await this.signer.getAddress();
+  async connect(useLocal = false) {
+    if (!useLocal && typeof window.ethereum !== 'undefined') {
+      try {
+        this.provider = new ethers.BrowserProvider(window.ethereum);
+        this.signer = await this.provider.getSigner();
+        return await this.signer.getAddress();
+      } catch (e) {
+        console.warn("Wallet connection failed, falling back to local demo wallet");
+      }
     }
-    throw new Error('No Ethereum wallet found');
+
+    // Local / Fake Wallet Logic
+    let privateKey = localStorage.getItem('modalin_demo_key');
+    if (!privateKey) {
+      // Hardhat default #0 for local consistency, or random
+      privateKey = ethers.Wallet.createRandom().privateKey;
+      localStorage.setItem('modalin_demo_key', privateKey);
+    }
+
+    this.signer = new ethers.Wallet(privateKey);
+    // Use a mock provider for simulation if no node is detected
+    try {
+      const rpc = new ethers.JsonRpcProvider("http://127.0.0.1:8545");
+      this.provider = new ethers.BrowserProvider(rpc as any);
+    } catch(e) {
+      this.provider = null;
+    }
+    
+    return await this.signer.getAddress();
   }
 
   private async getContract(name: string, addressOverride?: string) {
@@ -229,3 +251,4 @@ class ContractService {
 }
 
 export const contractService = new ContractService();
+
